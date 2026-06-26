@@ -1,0 +1,11 @@
+# .NET build output
+bin/
+obj/
+*.user
+
+# Azure Developer CLI
+.azure/
+
+# Rider / VS
+.idea/
+.vs/

@@ -1,0 +1,38 @@
+<!--
+    APIM inbound policy for the Todo API (playground).
+    Everything below is enforced by APIM, NOT by the backend.
+-->
+<policies>
+    <inbound>
+        <base />
+        <!-- 1) CORS: allow any origin/method/header (playground only). -->
+        <cors allow-credentials="false">
+            <allowed-origins>
+                <origin>*</origin>
+            </allowed-origins>
+            <allowed-methods>
+                <method>GET</method>
+                <method>POST</method>
+                <method>PUT</method>
+                <method>DELETE</method>
+                <method>OPTIONS</method>
+            </allowed-methods>
+            <allowed-headers>
+                <header>*</header>
+            </allowed-headers>
+        </cors>
+        <!-- 2) Rate limit: 5 calls / 10s, counted per subscription. Exceeding -> 429. -->
+        <rate-limit-by-key calls="5" renewal-period="10" counter-key="@(context.Subscription.Id)" />
+        <!-- 3) Subscription key (Ocp-Apim-Subscription-Key) is required at the API level
+             via subscriptionRequired=true; APIM returns 401 when it is missing/invalid. -->
+    </inbound>
+    <backend>
+        <base />
+    </backend>
+    <outbound>
+        <base />
+    </outbound>
+    <on-error>
+        <base />
+    </on-error>
+</policies>

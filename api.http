@@ -1,0 +1,97 @@
+### APIM Playground - Todo API
+### ใช้กับ VS Code REST Client extension (humao.rest-client)
+
+#######################################################################
+# ส่วนที่ 1 — ยิง backend ตรงๆ (local, ไม่ผ่าน APIM)
+# ตอน dotnet run จะไม่มี subscription key / rate-limit ใดๆ (ถูกต้องตาม design)
+#######################################################################
+
+@localBase = http://localhost:5080
+
+### List todos (local)
+GET {{localBase}}/todos
+
+### Create todo (local)
+# @name createLocal
+POST {{localBase}}/todos
+Content-Type: application/json
+
+{
+  "title": "ลองเล่น APIM",
+  "isDone": false
+}
+
+### Get by id (local) — ใช้ id จาก response ของ createLocal
+GET {{localBase}}/todos/{{createLocal.response.body.id}}
+
+### Update todo (local)
+PUT {{localBase}}/todos/{{createLocal.response.body.id}}
+Content-Type: application/json
+
+{
+  "title": "อัปเดตแล้ว",
+  "isDone": true
+}
+
+### Delete todo (local)
+DELETE {{localBase}}/todos/{{createLocal.response.body.id}}
+
+
+#######################################################################
+# ส่วนที่ 2 — ยิงผ่าน APIM (หลัง azd up)
+# ต้องมี subscription key, มี rate-limit 5 ครั้ง/10 วินาที
+#
+# วิธีหาค่า:
+#   apimBase  = ค่า output TODO_API_BASE_URL จาก azd (เช่น https://apim-xxxx.azure-api.net/todos)
+#               หรือ APIM_GATEWAY_URL แล้วต่อ /todos เอง
+#   apimKey   = subscription key (ดูวิธีดึงใน README หัวข้อ "ดึง subscription key")
+#######################################################################
+
+@apimBase = https://REPLACE-apim-name.azure-api.net
+@apimKey = REPLACE-with-subscription-key
+
+### (A) ไม่ใส่ subscription key -> คาดหวัง 401 Unauthorized
+GET {{apimBase}}/todos
+
+### (B) ใส่ key ถูกต้อง -> คาดหวัง 200
+GET {{apimBase}}/todos
+Ocp-Apim-Subscription-Key: {{apimKey}}
+
+### (C) Create ผ่าน APIM -> 201
+POST {{apimBase}}/todos
+Ocp-Apim-Subscription-Key: {{apimKey}}
+Content-Type: application/json
+
+{
+  "title": "ผ่าน APIM",
+  "isDone": false
+}
+
+#######################################################################
+# (D) ทดสอบ rate-limit: ยิงรัว GET ซ้ำ ๆ ให้เกิน 5 ครั้ง/10 วินาที
+# กดส่ง 6 บล็อกข้างล่างนี้รัว ๆ ภายใน 10 วินาที -> บล็อกที่เกินจะได้ 429 Too Many Requests
+#######################################################################
+
+### rate-limit hit #1
+GET {{apimBase}}/todos
+Ocp-Apim-Subscription-Key: {{apimKey}}
+
+### rate-limit hit #2
+GET {{apimBase}}/todos
+Ocp-Apim-Subscription-Key: {{apimKey}}
+
+### rate-limit hit #3
+GET {{apimBase}}/todos
+Ocp-Apim-Subscription-Key: {{apimKey}}
+
+### rate-limit hit #4
+GET {{apimBase}}/todos
+Ocp-Apim-Subscription-Key: {{apimKey}}
+
+### rate-limit hit #5
+GET {{apimBase}}/todos
+Ocp-Apim-Subscription-Key: {{apimKey}}
+
+### rate-limit hit #6 -> คาดหวัง 429
+GET {{apimBase}}/todos
+Ocp-Apim-Subscription-Key: {{apimKey}}
