@@ -115,17 +115,21 @@ curl -X POST http://localhost:5080/auth/token
 
 ต้องมี [Azure Developer CLI (`azd`)](https://aka.ms/azd) + login (`azd auth login`)
 
-**ต้อง set signing secret ก่อน** (base64, เก็บลง Key Vault เป็น `jwt-secret`):
+**ต้อง set secret 2 ตัวก่อน** (เก็บลง Key Vault):
 
 ```bash
-azd env set JWT_SIGNING_SECRET "<base64-ของ-signing-key>"
+azd env set JWT_SIGNING_SECRET "<base64-ของ-signing-key>"   # -> KV secret jwt-secret
+azd env set GATEWAY_KEY "<shared-secret-อะไรก็ได้>"          # -> KV secret gateway-key
 azd up
 ```
 
-> ⚠️ ค่านี้ต้องเป็น **base64 string เดียวกัน** ที่ใช้ทั้งสองฝั่ง:
+> ⚠️ `JWT_SIGNING_SECRET` ต้องเป็น **base64 string เดียวกัน** ที่ใช้ทั้งสองฝั่ง:
 > - APIM `validate-jwt` `<key>` ตีความเป็น base64 → decode เป็น bytes
 > - .NET `TokenService` ทำ `Convert.FromBase64String` → bytes
 > ใช้ค่าเดิมที่เทสต์ผ่านใน portal เพื่อให้ token เก่ายังใช้ได้
+>
+> `GATEWAY_KEY` เป็น shared secret ธรรมดา (**ไม่ต้อง base64**) — APIM แนบมาบน header
+> `X-Gateway-Key` ทุก request, backend เทียบแบบ constant-time ถ้าไม่ตรง/ไม่มี → `403`
 
 azd จะถาม environment name / region แล้ว:
 1. provision: App Service (Linux B1) + APIM (Consumption) + **Key Vault** (+ managed identity ทั้ง 2 ตัว + RBAC)
@@ -182,6 +186,15 @@ policy ปัจจุบัน (`infra/apim/policies/inbound.xml`): subscriptio
 3. **`GET /todos` มี key + `Authorization: Bearer <token>`** → `200`
 4. **ยิงรัวเกิน 5 ครั้ง / 10 วินาที** → ครั้งที่เกินได้ `429 Too Many Requests`
    (`rate-limit` รวมทั้ง instance — Consumption tier ไม่รองรับ `rate-limit-by-key`)
+
+### ป้องกันการยิง backend ตรง (gateway key)
+
+APIM แนบ header `X-Gateway-Key` (จาก KV secret `gateway-key`) ทุก request, backend มี
+middleware เทียบแบบ constant-time:
+
+- ยิงผ่าน APIM → APIM แนบ header ให้ → `200`
+- ยิง **App Service URL ตรง** (`https://{app}.azurewebsites.net/todos`) โดยไม่มี header → `403`
+- ยกเว้น `/swagger`; ถ้า `Gateway:Key` ว่าง (local dev) middleware จะ inert ไม่ block
 
 ---
 

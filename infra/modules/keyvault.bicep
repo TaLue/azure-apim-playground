@@ -14,6 +14,10 @@ param appPrincipalId string
 @secure()
 param jwtSigningSecret string
 
+@description('Shared gateway secret stored as the gateway-key secret. APIM sends it on the X-Gateway-Key header; the backend rejects requests without it.')
+@secure()
+param gatewayKey string
+
 @description('Tags applied to every resource.')
 param tags object
 
@@ -41,6 +45,16 @@ resource jwtSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   name: 'jwt-secret'
   properties: {
     value: jwtSigningSecret
+  }
+}
+
+// Shared gateway secret. APIM reads it for the X-Gateway-Key named value; App Service
+// reads it for the Gateway__Key app setting. Same value on both sides.
+resource gatewayKeySecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
+  parent: keyVault
+  name: 'gateway-key'
+  properties: {
+    value: gatewayKey
   }
 }
 

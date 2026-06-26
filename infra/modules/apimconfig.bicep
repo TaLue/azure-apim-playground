@@ -32,8 +32,21 @@ resource jwtSecretNamedValue 'Microsoft.ApiManagement/service/namedValues@2024-0
   }
 }
 
-// API inbound policy (CORS + validate-jwt + rate-limit). It references {{jwt-secret}},
-// so it must be applied only after the named value exists.
+// Shared gateway secret. The policy sends it to the backend on X-Gateway-Key.
+resource gatewayKeyNamedValue 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
+  parent: apim
+  name: 'gateway-key'
+  properties: {
+    displayName: 'gateway-key'
+    secret: true
+    keyVault: {
+      secretIdentifier: 'https://${keyVaultName}${environment().suffixes.keyvaultDns}/secrets/gateway-key'
+    }
+  }
+}
+
+// API inbound policy (CORS + validate-jwt + rate-limit + set-header). It references
+// {{jwt-secret}} and {{gateway-key}}, so it must be applied only after both exist.
 resource todoApiPolicy 'Microsoft.ApiManagement/service/apis/policies@2024-05-01' = {
   parent: todoApi
   name: 'policy'
@@ -43,5 +56,6 @@ resource todoApiPolicy 'Microsoft.ApiManagement/service/apis/policies@2024-05-01
   }
   dependsOn: [
     jwtSecretNamedValue
+    gatewayKeyNamedValue
   ]
 }

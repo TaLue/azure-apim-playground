@@ -26,6 +26,9 @@
             </when>
         </choose>
         <rate-limit calls="5" renewal-period="10" />
+        <set-header name="X-Gateway-Key" exists-action="override">
+            <value>{{gateway-key}}</value>
+        </set-header>
     </inbound>
     <backend>
         <base />

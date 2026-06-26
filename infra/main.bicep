@@ -18,6 +18,10 @@ param publisherName string
 @secure()
 param jwtSigningSecret string
 
+@description('Shared gateway secret. Stored in Key Vault as gateway-key; APIM sends it on X-Gateway-Key.')
+@secure()
+param gatewayKey string
+
 // Stable-ish token so resource names are unique but deterministic per environment.
 var resourceToken = uniqueString(subscription().id, resourceGroup().id, environmentName)
 var keyVaultName = 'kv-${resourceToken}'
@@ -58,6 +62,7 @@ module keyVault 'modules/keyvault.bicep' = {
     apimPrincipalId: apim.outputs.principalId
     appPrincipalId: appService.outputs.principalId
     jwtSigningSecret: jwtSigningSecret
+    gatewayKey: gatewayKey
     tags: tags
   }
 }

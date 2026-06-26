@@ -16,6 +16,9 @@
     },
     "jwtSigningSecret": {
       "value": "${JWT_SIGNING_SECRET}"
+    },
+    "gatewayKey": {
+      "value": "${GATEWAY_KEY}"
     }
   }
 }

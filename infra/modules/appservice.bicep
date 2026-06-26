@@ -13,9 +13,11 @@ param keyVaultName string
 @description('Tags applied to every resource.')
 param tags object
 
-// Versionless Key Vault reference. App Service resolves it with its managed identity
+// Versionless Key Vault references. App Service resolves them with its managed identity
 // once the "Key Vault Secrets User" role assignment (in keyvault.bicep) is in place.
-var jwtSecretReference = '@Microsoft.KeyVault(SecretUri=https://${keyVaultName}${environment().suffixes.keyvaultDns}/secrets/jwt-secret/)'
+var keyVaultBaseUrl = 'https://${keyVaultName}${environment().suffixes.keyvaultDns}/secrets'
+var jwtSecretReference = '@Microsoft.KeyVault(SecretUri=${keyVaultBaseUrl}/jwt-secret/)'
+var gatewayKeyReference = '@Microsoft.KeyVault(SecretUri=${keyVaultBaseUrl}/gateway-key/)'
 
 // Linux B1 plan as requested for the playground backend.
 resource appServicePlan 'Microsoft.Web/serverfarms@2024-04-01' = {
@@ -58,6 +60,10 @@ resource webApp 'Microsoft.Web/sites@2024-04-01' = {
         {
           name: 'Jwt__Secret'
           value: jwtSecretReference
+        }
+        {
+          name: 'Gateway__Key'
+          value: gatewayKeyReference
         }
       ]
     }

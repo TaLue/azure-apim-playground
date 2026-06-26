@@ -99,3 +99,11 @@ azd up      # provision App Service (Linux B1) + APIM (Consumption) แล้ว
   backend ไม่ validate token เอง / endpoint เป็น public. ค่าจริงมาจาก Key Vault → App Service
   (app setting `Jwt__Secret`); appsettings.json เว้น secret ว่างไว้
   - set local: `$env:Jwt__Secret = "<base64>"` ไม่งั้น `/auth/token` ได้ 500
+- **Gateway key (กัน backend ถูกยิงตรงข้าม APIM):** `GatewayKeyMiddleware`
+  ([Presentation/Middleware](src/Presentation/Middleware/GatewayKeyMiddleware.cs)) เทียบ header
+  `X-Gateway-Key` กับ `Gateway:Key` (`GatewayOptions`) แบบ constant-time
+  (`CryptographicOperations.FixedTimeEquals`) ไม่ตรง/ไม่มี → 403; ยกเว้น `/swagger`;
+  **key ว่าง → inert** (local). วาง middleware หลัง Swagger ก่อน `MapControllers`
+  - APIM แนบ header จาก named value `{{gateway-key}}` (KV-backed); ค่าจริงมาจาก Key Vault
+    → App Service app setting `Gateway__Key`. `GATEWAY_KEY` **ไม่ต้องเป็น base64** (ต่างจาก jwt)
+  - set local: `$env:Gateway__Key = "<secret>"`

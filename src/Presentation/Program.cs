@@ -1,6 +1,7 @@
 using Application;
 using Infrastructure;
 using Presentation.Extensions;
+using Presentation.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,8 +17,11 @@ var app = builder.Build();
 app.UseSwagger();
 app.UseSwaggerUI();
 
-// No authentication/authorization/CORS middleware here on purpose.
-// APIM owns every policy in front of this backend.
+// Reject requests that bypass APIM. Must run before MapControllers so it gates every
+// endpoint (it exempts /swagger and is inert when Gateway:Key is empty for local dev).
+// JWT/subscription-key checks still live at APIM - this is a separate, lower layer.
+app.UseGatewayKey();
+
 app.MapControllers();
 
 app.Run();
