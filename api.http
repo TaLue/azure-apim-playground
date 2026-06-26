@@ -54,59 +54,76 @@ Authorization: Bearer {{tokenLocal.response.body.token}}
 
 #######################################################################
 # ส่วนที่ 2 — ยิงผ่าน APIM (หลัง azd up)
-# ต้องมี subscription key, มี rate-limit 5 ครั้ง/10 วินาที
+# policy ที่ APIM ตอนนี้ (sync กับ portal):
+#   - ทุก path ต้องมี subscription key (Ocp-Apim-Subscription-Key)
+#   - path ที่ "ไม่มี /auth" (เช่น /todos) ต้องมี Bearer JWT ด้วย (validate-jwt) ไม่งั้น 401
+#   - /auth/token ข้าม validate-jwt (ขอ token ได้โดยไม่ต้องมี token)
+#   - rate-limit รวม 5 ครั้ง/10 วินาที (ทั้ง instance ไม่ใช่ per-key)
 #
 # วิธีหาค่า:
-#   apimBase  = ค่า output TODO_API_BASE_URL จาก azd (เช่น https://apim-xxxx.azure-api.net/todos)
-#               หรือ APIM_GATEWAY_URL แล้วต่อ /todos เอง
+#   apimBase  = APIM_GATEWAY_URL จาก azd (เช่น https://apim-xxxx.azure-api.net)
 #   apimKey   = subscription key (ดูวิธีดึงใน README หัวข้อ "ดึง subscription key")
 #######################################################################
 
 @apimBase = https://REPLACE-apim-name.azure-api.net
 @apimKey = REPLACE-with-subscription-key
 
-### (A) ไม่ใส่ subscription key -> คาดหวัง 401 Unauthorized
-GET {{apimBase}}/todos
+### (A) ขอ JWT ผ่าน APIM -> ต้องมี subscription key แต่ไม่ต้องมี token (path /auth ข้าม validate-jwt)
+# @name tokenApim
+POST {{apimBase}}/auth/token
+Ocp-Apim-Subscription-Key: {{apimKey}}
 
-### (B) ใส่ key ถูกต้อง -> คาดหวัง 200
+### (B) /todos มี key แต่ "ไม่มี" Bearer -> คาดหวัง 401 (validate-jwt)
 GET {{apimBase}}/todos
 Ocp-Apim-Subscription-Key: {{apimKey}}
 
-### (C) Create ผ่าน APIM -> 201
+### (C) /todos มี key + Bearer token ถูกต้อง -> คาดหวัง 200
+GET {{apimBase}}/todos
+Ocp-Apim-Subscription-Key: {{apimKey}}
+Authorization: Bearer {{tokenApim.response.body.token}}
+
+### (D) Create ผ่าน APIM (key + Bearer) -> 201
 POST {{apimBase}}/todos
 Ocp-Apim-Subscription-Key: {{apimKey}}
+Authorization: Bearer {{tokenApim.response.body.token}}
 Content-Type: application/json
 
 {
-  "title": "ผ่าน APIM",
+  "title": "via apim",
   "isDone": false
 }
 
 #######################################################################
-# (D) ทดสอบ rate-limit: ยิงรัว GET ซ้ำ ๆ ให้เกิน 5 ครั้ง/10 วินาที
+# (E) ทดสอบ rate-limit: ยิงรัว GET ซ้ำ ๆ ให้เกิน 5 ครั้ง/10 วินาที
 # กดส่ง 6 บล็อกข้างล่างนี้รัว ๆ ภายใน 10 วินาที -> บล็อกที่เกินจะได้ 429 Too Many Requests
 #######################################################################
 
 ### rate-limit hit #1
 GET {{apimBase}}/todos
 Ocp-Apim-Subscription-Key: {{apimKey}}
+Authorization: Bearer {{tokenApim.response.body.token}}
 
 ### rate-limit hit #2
 GET {{apimBase}}/todos
 Ocp-Apim-Subscription-Key: {{apimKey}}
+Authorization: Bearer {{tokenApim.response.body.token}}
 
 ### rate-limit hit #3
 GET {{apimBase}}/todos
 Ocp-Apim-Subscription-Key: {{apimKey}}
+Authorization: Bearer {{tokenApim.response.body.token}}
 
 ### rate-limit hit #4
 GET {{apimBase}}/todos
 Ocp-Apim-Subscription-Key: {{apimKey}}
+Authorization: Bearer {{tokenApim.response.body.token}}
 
 ### rate-limit hit #5
 GET {{apimBase}}/todos
 Ocp-Apim-Subscription-Key: {{apimKey}}
+Authorization: Bearer {{tokenApim.response.body.token}}
 
 ### rate-limit hit #6 -> คาดหวัง 429
 GET {{apimBase}}/todos
 Ocp-Apim-Subscription-Key: {{apimKey}}
+Authorization: Bearer {{tokenApim.response.body.token}}

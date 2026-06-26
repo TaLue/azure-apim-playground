@@ -115,12 +115,20 @@ curl -X POST http://localhost:5080/auth/token
 
 ต้องมี [Azure Developer CLI (`azd`)](https://aka.ms/azd) + login (`azd auth login`)
 
+**ต้อง set signing secret ก่อน** (base64, เก็บลง Key Vault เป็น `jwt-secret`):
+
 ```bash
+azd env set JWT_SIGNING_SECRET "<base64-ของ-signing-key>"
 azd up
 ```
 
+> ⚠️ ค่านี้ต้องเป็น **base64 string เดียวกัน** ที่ใช้ทั้งสองฝั่ง:
+> - APIM `validate-jwt` `<key>` ตีความเป็น base64 → decode เป็น bytes
+> - .NET `TokenService` ทำ `Convert.FromBase64String` → bytes
+> ใช้ค่าเดิมที่เทสต์ผ่านใน portal เพื่อให้ token เก่ายังใช้ได้
+
 azd จะถาม environment name / region แล้ว:
-1. provision: App Service (Linux B1) + APIM (Consumption)
+1. provision: App Service (Linux B1) + APIM (Consumption) + **Key Vault** (+ managed identity ทั้ง 2 ตัว + RBAC)
 2. deploy: backend ขึ้น App Service (service `api` ใน `azure.yaml`)
 
 หลังเสร็จ azd จะ print outputs:
@@ -130,6 +138,7 @@ azd จะถาม environment name / region แล้ว:
 | `APIM_GATEWAY_URL` | gateway ของ APIM                          |
 | `TODO_API_BASE_URL`| `{gateway}/todos` — ใช้ยิงใน `api.http`    |
 | `BACKEND_HOSTNAME` | hostname ของ App Service (ยิงตรง bypass APIM ได้) |
+| `KEY_VAULT_NAME`   | ชื่อ Key Vault ที่เก็บ `jwt-secret`          |
 
 ### path ต่อกันยังไง (ไม่ให้ซ้อน)
 
@@ -166,10 +175,13 @@ az apim subscription show \
 
 ## ทดสอบ policy ที่ APIM (ใช้ `api.http` ส่วนที่ 2)
 
-1. **ไม่ใส่ key** → `401 Unauthorized` (require subscription key)
-2. **ใส่ key ถูก** → `200`
-3. **ยิงรัว GET เกิน 5 ครั้ง / 10 วินาที** → ครั้งที่เกินได้ `429 Too Many Requests`
-   (`rate-limit-by-key`, counter-key = `context.Subscription.Id`)
+policy ปัจจุบัน (`infra/apim/policies/inbound.xml`): subscription key + `validate-jwt` (ข้าม path `/auth`) + `rate-limit`
+
+1. **ขอ token**: `POST /auth/token` พร้อม subscription key (path `/auth` ข้าม validate-jwt) → ได้ `{ token }`
+2. **`GET /todos` มี key แต่ไม่มี Bearer** → `401` (validate-jwt)
+3. **`GET /todos` มี key + `Authorization: Bearer <token>`** → `200`
+4. **ยิงรัวเกิน 5 ครั้ง / 10 วินาที** → ครั้งที่เกินได้ `429 Too Many Requests`
+   (`rate-limit` รวมทั้ง instance — Consumption tier ไม่รองรับ `rate-limit-by-key`)
 
 ---
 

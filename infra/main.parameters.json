@@ -13,6 +13,9 @@
     },
     "publisherName": {
       "value": "${APIM_PUBLISHER_NAME=APIM Playground}"
+    },
+    "jwtSigningSecret": {
+      "value": "${JWT_SIGNING_SECRET}"
     }
   }
 }

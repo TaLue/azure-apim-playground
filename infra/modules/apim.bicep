@@ -17,6 +17,7 @@ param backendUrl string
 param tags object
 
 // APIM Consumption tier (serverless, capacity must be 0).
+// System-assigned identity lets APIM read the jwt-secret from Key Vault.
 resource apim 'Microsoft.ApiManagement/service@2024-05-01' = {
   name: apimName
   location: location
@@ -24,6 +25,9 @@ resource apim 'Microsoft.ApiManagement/service@2024-05-01' = {
   sku: {
     name: 'Consumption'
     capacity: 0
+  }
+  identity: {
+    type: 'SystemAssigned'
   }
   properties: {
     publisherEmail: publisherEmail
@@ -120,15 +124,21 @@ resource opDeleteTodo 'Microsoft.ApiManagement/service/apis/operations@2024-05-0
   }
 }
 
-// API-level inbound policy (CORS + rate-limit-by-key). Inherited by all operations.
-resource todoApiPolicy 'Microsoft.ApiManagement/service/apis/policies@2024-05-01' = {
+// Token endpoint. The inbound policy skips validate-jwt for paths containing /auth,
+// so this operation is reachable without a bearer token.
+resource opAuthToken 'Microsoft.ApiManagement/service/apis/operations@2024-05-01' = {
   parent: todoApi
-  name: 'policy'
+  name: 'auth-token'
   properties: {
-    format: 'rawxml'
-    value: loadTextContent('../apim/policies/inbound.xml')
+    displayName: 'Get token'
+    method: 'POST'
+    urlTemplate: '/auth/token'
   }
 }
+
+// NOTE: The API inbound policy is applied in apimconfig.bicep, not here. The policy
+// references the {{jwt-secret}} named value, which must exist (Key Vault + RBAC in
+// place) before the policy can be set - otherwise the deployment fails.
 
 // Product that the API belongs to. The subscription is scoped to this product
 // so the issued key works for the Todo API on Consumption tier.
@@ -164,6 +174,8 @@ resource subscription 'Microsoft.ApiManagement/service/subscriptions@2024-05-01'
   ]
 }
 
+output apimName string = apim.name
+output principalId string = apim.identity.principalId
 output apimGatewayUrl string = apim.properties.gatewayUrl
 output todoApiBaseUrl string = '${apim.properties.gatewayUrl}/todos'
 // Convenience output for the playground. (Bicep will warn that this is a secret;

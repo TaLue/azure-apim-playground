@@ -1,11 +1,6 @@
-<!--
-    APIM inbound policy for the Todo API (playground).
-    Everything below is enforced by APIM, NOT by the backend.
--->
 <policies>
     <inbound>
         <base />
-        <!-- 1) CORS: allow any origin/method/header (playground only). -->
         <cors allow-credentials="false">
             <allowed-origins>
                 <origin>*</origin>
@@ -21,10 +16,16 @@
                 <header>*</header>
             </allowed-headers>
         </cors>
-        <!-- 2) Rate limit: 5 calls / 10s, counted per subscription. Exceeding -> 429. -->
-        <rate-limit-by-key calls="5" renewal-period="10" counter-key="@(context.Subscription.Id)" />
-        <!-- 3) Subscription key (Ocp-Apim-Subscription-Key) is required at the API level
-             via subscriptionRequired=true; APIM returns 401 when it is missing/invalid. -->
+        <choose>
+            <when condition="@(!context.Request.Url.Path.ToLower().Contains("/auth"))">
+                <validate-jwt header-name="Authorization" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized. Invalid or missing token." require-scheme="Bearer">
+                    <issuer-signing-keys>
+                        <key>{{jwt-secret}}</key>
+                    </issuer-signing-keys>
+                </validate-jwt>
+            </when>
+        </choose>
+        <rate-limit calls="5" renewal-period="10" />
     </inbound>
     <backend>
         <base />
