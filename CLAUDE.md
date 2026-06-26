@@ -93,3 +93,9 @@ azd up      # provision App Service (Linux B1) + APIM (Consumption) แล้ว
 - subscription scope ที่ **product** (`/products/playground`) ไม่ใช่ทั้ง service — เพื่อให้ key ใช้ได้จริง
   บน Consumption tier
 - store เป็น in-memory singleton → restart ข้อมูลหาย (ปกติสำหรับ playground)
+- **JWT (`POST /auth/token`, HS256):** secret อ่านจาก `Jwt:Secret` (`JwtOptions` ผ่าน `IOptions`,
+  bind ด้วย `BindConfiguration` ใน `AddApplication`). secret เป็น **base64** → ต้อง
+  `Convert.FromBase64String(secret)` ก่อนทำ signing key ให้ตรงกับ APIM `validate-jwt`.
+  backend ไม่ validate token เอง / endpoint เป็น public. ค่าจริงมาจาก Key Vault → App Service
+  (app setting `Jwt__Secret`); appsettings.json เว้น secret ว่างไว้
+  - set local: `$env:Jwt__Secret = "<base64>"` ไม่งั้น `/auth/token` ได้ 500

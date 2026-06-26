@@ -41,6 +41,7 @@ Dependency flow: `Presentation → Infrastructure → Application → Domain`
 | POST   | `/todos`       | `{ title, isDone }`   |
 | PUT    | `/todos/{id}`  | `{ title, isDone }`   |
 | DELETE | `/todos/{id}`  | -                     |
+| POST   | `/auth/token`  | - (ออก JWT token)     |
 
 `Todo = { Guid id, string title, bool isDone, DateTime createdAt }`
 
@@ -58,6 +59,55 @@ dotnet run --project src/Presentation
 
 > ⚠️ subscription key + rate-limit **เห็นผลเฉพาะตอน deploy ผ่าน APIM** เท่านั้น
 > ตอน local ไม่มี policy ใด ๆ — เป็นไปตาม design
+
+---
+
+## ออก JWT token (`POST /auth/token`)
+
+endpoint นี้ **เซ็น** JWT (HS256) ไว้ใช้ทดสอบ `validate-jwt` ที่ APIM
+backend ไม่ได้ validate token เอง และ endpoint นี้เป็น public (ไม่มี auth ในตัว)
+
+**สำคัญเรื่อง encoding:** secret ที่เก็บใน Key Vault เป็น **base64 string**
+ตอนเซ็น token เราจะ `Convert.FromBase64String(secret)` ก่อนเอา byte[] เป็น signing key
+เพื่อให้ตรงกับที่ APIM `validate-jwt` ตีความ key เป็น base64
+
+### set `Jwt:Secret` ตอนรัน local
+
+ต้อง set ก่อน ไม่งั้น `POST /auth/token` จะได้ `500` (`Jwt.Secret`)
+ค่าต้องเป็น base64 string ที่ valid
+
+สร้าง secret ตัวอย่าง (32 byte base64):
+
+```bash
+openssl rand -base64 32
+# หรือ PowerShell:
+# [Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))
+```
+
+วิธี set — เลือกอย่างใดอย่างหนึ่ง:
+
+```powershell
+# A) env var (config ใช้ __ แทน : สำหรับ nested key)
+$env:Jwt__Secret = "<base64-secret>"
+dotnet run --project src/Presentation
+
+# B) user-secrets (ต้อง init UserSecretsId ใน Presentation.csproj ก่อน)
+dotnet user-secrets --project src/Presentation init
+dotnet user-secrets --project src/Presentation set "Jwt:Secret" "<base64-secret>"
+dotnet run --project src/Presentation
+```
+
+ตอน deploy จริง: ค่าจริงมาจาก **Key Vault → App Service** (ผ่าน app setting `Jwt__Secret`)
+appsettings.json จึงเว้น `"Jwt": { "Secret": "" }` ไว้
+
+### ทดสอบ
+
+```bash
+curl -X POST http://localhost:5080/auth/token
+# -> { "token": "eyJ...", "expiresIn": 3600 }   (payload: sub, name, jti, exp ~1 ชม.)
+```
+
+ดูตัวอย่างเพิ่มใน `api.http` (ส่วนที่ 1.5)
 
 ---
 

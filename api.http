@@ -38,6 +38,21 @@ DELETE {{localBase}}/todos/{{createLocal.response.body.id}}
 
 
 #######################################################################
+# ส่วนที่ 1.5 — ขอ JWT token (local)
+# ต้อง set Jwt:Secret ก่อน (base64 string) ไม่งั้นได้ 500 "Jwt secret is not configured"
+# วิธี set ดูใน README หัวข้อ "ออก JWT token"
+#######################################################################
+
+### ขอ token (local) -> { token, expiresIn }
+# @name tokenLocal
+POST {{localBase}}/auth/token
+
+### เอา token ไปยิง /todos (local backend ไม่ได้ validate เอง - แค่โชว์ว่าแนบ header ได้)
+GET {{localBase}}/todos
+Authorization: Bearer {{tokenLocal.response.body.token}}
+
+
+#######################################################################
 # ส่วนที่ 2 — ยิงผ่าน APIM (หลัง azd up)
 # ต้องมี subscription key, มี rate-limit 5 ครั้ง/10 วินาที
 #
